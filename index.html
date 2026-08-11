@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Catch the Letters Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Nunito', sans-serif;
+            touch-action: none;
+        }
+        
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #87CEEB; /* Fallback color */
+            background-image: url('https://i.postimg.cc/xjpWGVMw/Gemini-Generated-Image-n49jgxn49jgxn49j.png');
+            background-size: cover;
+            background-position: center bottom;
+            cursor: none;
+        }
+        
+        #hero {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            width: 450px;
+            height: 500px;
+            background-image: url('https://i.postimg.cc/BbzkJ2JP/Gemini-Generated-Image-dh4fgcdh4fgcdh4f.png');
+            background-size: contain;
+            background-position: bottom center;
+            background-repeat: no-repeat;
+            transform-origin: center bottom;
+            transition: transform 0.1s linear, left 0.1s ease-out; 
+            z-index: 5;
+            pointer-events: none;
+        }
+        
+        .falling {
+            position: absolute;
+            top: -180px;
+            width: 160px;
+            height: 160px;
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            will-change: transform, top;
+            z-index: 6;
+            border-radius: 50%;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+        }
+
+        #score-board {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .ui-box {
+            padding: 8px 15px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 3px solid #ff9800;
+            box-shadow: 0 4px 0 #cc7a00, 0 5px 10px rgba(0,0,0,0.3);
+            color: #d35400;
+            font-size: 20px;
+            font-weight: 900;
+        }
+
+        .ui-box label {
+            opacity: 0.9;
+            margin-right: 6px;
+        }
+        
+        .floating-score {
+            position: absolute;
+            color: #fff;
+            font-weight: 900;
+            font-size: 32px;
+            text-shadow: 0 0 8px rgba(0,0,0,0.8), 2px 2px 0px #ff9800;
+            animation: floatUp 1s ease-out forwards;
+            pointer-events: none;
+            z-index: 15;
+        }
+        @keyframes floatUp {
+            0%   { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(1.5); }
+        }
+        
+        .burst {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            opacity: 0;
+            pointer-events: none;
+            animation: burstAnim 0.4s ease-out forwards;
+            z-index: 6;
+        }
+        .burst.gold {
+            background: radial-gradient(circle, rgba(255,255,255,0.9), rgba(255,215,0,0.2));
+            box-shadow: 0 0 20px rgba(255,215,0,1);
+        }
+        .burst.black {
+            background: radial-gradient(circle, rgba(255,50,50,0.9), rgba(200,0,0,0.2));
+            box-shadow: 0 0 20px rgba(255,0,0,1);
+        }
+        @keyframes burstAnim {
+            0%   { opacity: 0.9; transform: scale(0.2); }
+            100% { opacity: 0;   transform: scale(1.2); }
+        }
+        
+        @keyframes shake {
+            0%  { transform: translateX(0) scaleX(var(--flip-scale, 1)); }
+            25% { transform: translateX(-10px) scaleX(var(--flip-scale, 1)); }
+            50% { transform: translateX(10px)  scaleX(var(--flip-scale, 1)); }
+            75% { transform: translateX(-10px) scaleX(var(--flip-scale, 1)); }
+            100%{ transform: translateX(0)  scaleX(var(--flip-scale, 1)); }
+        }
+        .shaking {
+            animation: shake 0.4s linear 0s 2;
+            filter: grayscale(0.5) brightness(0.8);
+        }
+        
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            backdrop-filter: blur(3px);
+            cursor: default; 
+        }
+
+        .overlay-content {
+            position: relative;
+            min-width: 320px;
+            max-width: 90%;
+            padding: 40px 30px;
+            border-radius: 25px;
+            background: #fff;
+            border: 5px solid #8bc34a;
+            box-shadow: 0 10px 0 #558b2f, 0 15px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            color: #333;
+        }
+
+        .overlay h1 {
+            margin-bottom: 15px;
+            font-size: 32px;
+            color: #2e7d32;
+            text-shadow: 1px 1px 0px #fff;
+        }
+
+        .overlay p {
+            margin-bottom: 25px;
+            font-size: 20px;
+            color: #555;
+            font-weight: 700;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .overlay button {
+            padding: 15px 20px;
+            font-size: 20px;
+            border-radius: 15px;
+            border: none;
+            cursor: pointer;
+            background: #ff9800;
+            color: #fff;
+            font-family: 'Nunito', sans-serif;
+            font-weight: 900;
+            box-shadow: 0 6px 0 #e65100;
+            transition: all 0.1s;
+        }
+        .overlay button span {
+            display: block;
+            font-size: 14px;
+            font-weight: 700;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+        
+        .overlay button:hover {
+            transform: translateY(2px);
+            box-shadow: 0 4px 0 #e65100;
+        }
+        .overlay button:active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #e65100;
+        }
+
+        #btn-consonants { background: #03a9f4; box-shadow: 0 6px 0 #01579b; }
+        #btn-consonants:hover { box-shadow: 0 4px 0 #01579b; }
+        #btn-vowels { background: #e91e63; box-shadow: 0 6px 0 #880e4f; }
+        #btn-vowels:hover { box-shadow: 0 4px 0 #880e4f; }
+
+        #play-again-btn { background: #4caf50; box-shadow: 0 6px 0 #2e7d32; }
+        #play-again-btn:hover { box-shadow: 0 4px 0 #2e7d32; }
+        #next-level-btn { background: #9c27b0; box-shadow: 0 6px 0 #6a1b9a; }
+        #next-level-btn:hover { box-shadow: 0 4px 0 #6a1b9a; }
+
+        #countdown-text {
+            font-size: 100px;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 20px #ffeb3b, 4px 4px 0 #f57f17;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+        
+        #loading-overlay .overlay-content { border-color: #ff9800; }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #eee;
+            border-radius: 10px;
+            margin-top: 15px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #4caf50;
+            width: 0%;
+            transition: width 0.2s;
+        }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="overlay" style="display:flex;">
+        <div class="overlay-content">
+            <h1>Loading...</h1>
+            <p>Загрузка картинок</p>
+            <div class="progress-bar">
+                <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <p id="loading-text" style="margin-top: 10px; font-size: 16px;">0%</p>
+        </div>
+    </div>
+
+    <!-- Main Menu Overlay -->
+    <div id="start-overlay" class="overlay">
+        <div class="overlay-content">
+            <h1>Sunflowers Catch!</h1>
+            <p>Select your game mode:</p>
+            <div class="btn-group">
+                <button id="btn-consonants">
+                    Consonant Letters
+                    <span>(Согласные буквы)</span>
+                </button>
+                <button id="btn-vowels">
+                    Vowel Letters
+                    <span>(Гласные буквы)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instructions Overlay -->
+    <div id="instructions-overlay" class="overlay">
+        <div class="overlay-content" style="border-color: #00bcd4;">
+            <h1 style="color: #009688;">MISSION</h1>
+            <p id="instructions-text" style="font-size: 26px; line-height: 1.4; margin-bottom: 0;"></p>
+        </div>
+    </div>
+
+    <!-- Get Ready Overlay -->
+    <div id="get-ready-overlay" class="overlay">
+        <div style="text-align: center;">
+            <h1 style="color: #fff; font-size: 60px; text-shadow: 3px 3px 0 #000; margin-bottom: 20px;">GET READY!</h1>
+            <div id="countdown-text">5</div>
+        </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="game-over-overlay" class="overlay">
+        <div class="overlay-content">
+            <h1 style="color: #e53935;">Game Over!</h1>
+            <p id="final-score-text">You caught wrong letters!</p>
+            <button id="retry-btn">Try again?</button>
+        </div>
+    </div>
+    
+    <!-- Win Overlay -->
+    <div id="win-overlay" class="overlay">
+        <div class="overlay-content">
+            <h1>Level Complete!</h1>
+            <p>You are a master letter catcher!</p>
+            <div class="btn-group">
+                <button id="play-again-btn">Play again</button>
+                <button id="next-level-btn">Next Level</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- In-game UI -->
+    <div id="score-board">
+        <div class="ui-box">
+            <label id="mode-label">Score:</label><span id="score">0</span> / <span id="score-target">0</span>
+        </div>
+        <div class="ui-box">
+            <label>Errors:</label><span id="errors">0</span> / 5
+        </div>
+    </div>
+
+    <!-- The Player -->
+    <div id="hero"></div>
+    
+</div>
+
+<script>
+    const LETTER_IMAGES = {
+        'A': 'https://i.postimg.cc/gcwPT0zX/Gemini-Generated-Image-5fsaev5fsaev5fsa.png',
+        'B': 'https://i.postimg.cc/XXML2LVK/Gemini-Generated-Image-vtqchuvtqchuvtqc.png',
+        'C': 'https://i.postimg.cc/3RRtWWSJ/Gemini-Generated-Image-k53w2dk53w2dk53w.png',
+        'D': 'https://i.postimg.cc/J0HKcvW0/Gemini-Generated-Image-b55b2ub55b2ub55b.png',
+        'E': 'https://i.postimg.cc/kGRwFzdD/Gemini-Generated-Image-a6fguba6fguba6fg.png',
+        'F': 'https://i.postimg.cc/j2nvQmrx/Gemini-Generated-Image-remfj6remfj6remf.png',
+        'G': 'https://i.postimg.cc/mrTXfm7d/Gemini-Generated-Image-y3ty9iy3ty9iy3ty.png',
+        'H': 'https://i.postimg.cc/ry4P4Ryj/Gemini-Generated-Image-lopkclopkclopkcl.png',
+        'I': 'https://i.postimg.cc/y6RbR368/Gemini-Generated-Image-gibv2sgibv2sgibv.png',
+        'J': 'https://i.postimg.cc/4330H8nk/Gemini-Generated-Image-42cte642cte642ct.png',
+        'K': 'https://i.postimg.cc/N00n2NLw/Gemini-Generated-Image-d2yb9pd2yb9pd2yb.png',
+        'L': 'https://i.postimg.cc/ZqqQvf0m/Gemini-Generated-Image-nmtnxenmtnxenmtn.png',
+        'M': 'https://i.postimg.cc/0yn3Qg58/Gemini-Generated-Image-luz5fpluz5fpluz5.png',
+        'N': 'https://i.postimg.cc/sxWqDvxK/Gemini-Generated-Image-qr1ggsqr1ggsqr1g.png',
+        'O': 'https://i.postimg.cc/25pqVt0Z/Gemini-Generated-Image-oisx0oisx0oisx0o.png',
+        'P': 'https://i.postimg.cc/bvXGs5mr/Gemini-Generated-Image-jtar4ljtar4ljtar.png',
+        'Q': 'https://i.postimg.cc/PrRvkJZ0/Gemini-Generated-Image-ekp1ihekp1ihekp1.png',
+        'R': 'https://i.postimg.cc/1trNxKcN/Gemini-Generated-Image-gfi1q4gfi1q4gfi1.png',
+        'S': 'https://i.postimg.cc/xC3brPyk/Gemini-Generated-Image-wk1z9gwk1z9gwk1z.png',
+        'T': 'https://i.postimg.cc/rmNt69C0/Gemini-Generated-Image-fpi0l5fpi0l5fpi0.png',
+        'U': 'https://i.postimg.cc/tTjVmcPY/Gemini-Generated-Image-tksz0wtksz0wtksz.png',
+        'V': 'https://i.postimg.cc/zBCTzN50/Gemini-Generated-Image-ipwr88ipwr88ipwr.png',
+        'W': 'https://i.postimg.cc/gJV3zpdK/Gemini-Generated-Image-36trte36trte36tr.png',
+        'X': 'https://i.postimg.cc/HxwbYmH2/Gemini-Generated-Image-jxp8n0jxp8n0jxp8.png',
+        'Y': 'https://i.postimg.cc/B6T2S3sN/Gemini-Generated-Image-2jonpb2jonpb2jon.png',
+        'Z': 'https://i.postimg.cc/Fzvg3RGS/Gemini-Generated-Image-ccdq3sccdq3sccdq.png'
+    };
+    
+    const BG_URL = 'https://i.postimg.cc/xjpWGVMw/Gemini-Generated-Image-n49jgxn49jgxn49j.png';
+    const HERO_URL = 'https://i.postimg.cc/BbzkJ2JP/Gemini-Generated-Image-dh4fgcdh4fgcdh4f.png';
+    
+    const imageList = [BG_URL, HERO_URL, ...Object.values(LETTER_IMAGES)];
+    let imagesLoaded = 0;
+
+    let correctSynth, errorSynth;
+    let audioInitialized = false;
+
+    async function initAudio() {
+        if(audioInitialized) return;
+        
+        await Tone.start(); // Required to play audio in modern browsers
+        
+        // Synth for correct answers (bright and cheerful)
+        correctSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "triangle" },
+            envelope: { attack: 0.02, decay: 0.1, sustain: 0.1, release: 0.5 }
+        }).toDestination();
+        correctSynth.volume.value = -8;
+
+        // Synth for incorrect answers (low and buzzy)
+        errorSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: "sawtooth" },
+            envelope: { attack: 0.05, decay: 0.2, sustain: 0, release: 0.2 }
+        }).toDestination();
+        errorSynth.volume.value = -12;
+
+        audioInitialized = true;
+    }
+
+    function playCorrectSound() {
+        if (!audioInitialized) return;
+        const now = Tone.now();
+        // Play a quick uplifting arpeggio
+        correctSynth.triggerAttackRelease("C5", "16n", now);
+        correctSynth.triggerAttackRelease("E5", "16n", now + 0.1);
+        correctSynth.triggerAttackRelease("G5", "8n", now + 0.2);
+    }
+
+    function playErrorSound() {
+        if (!audioInitialized) return;
+        // Play a low error buzz
+        errorSynth.triggerAttackRelease("C2", "8n");
+    }
+
+    function initPreloader() {
+        if (imageList.length === 0) return finishLoading();
+        
+        imageList.forEach(src => {
+            const img = new Image();
+            img.onload = () => handleImageLoad();
+            img.onerror = () => handleImageLoad(); 
+            img.src = src;
+        });
+    }
+    
+    function handleImageLoad() {
+        imagesLoaded++;
+        const percent = Math.floor((imagesLoaded / imageList.length) * 100);
+        document.getElementById('progress-fill').style.width = percent + '%';
+        document.getElementById('loading-text').textContent = percent + '%';
+        
+        if (imagesLoaded >= imageList.length) {
+            setTimeout(finishLoading, 400); 
+        }
+    }
+    
+    function finishLoading() {
+        document.getElementById('loading-overlay').style.display = 'none';
+        showOverlay(startOverlay);
+    }
+
+    const VOWELS = ['A', 'E', 'I', 'O', 'U', 'Y'];
+    const CONSONANTS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'X', 'Y', 'Z'];
+    const ALL_LETTERS = Object.keys(LETTER_IMAGES);
+
+    // DOM Elements
+    const game = document.getElementById("game-container");
+    const heroEl = document.getElementById("hero");
+    const scoreEl = document.getElementById("score");
+    const scoreTargetEl = document.getElementById("score-target");
+    const errorsEl = document.getElementById("errors");
+    const modeLabelEl = document.getElementById("mode-label");
+
+    const startOverlay = document.getElementById("start-overlay");
+    const instructionsOverlay = document.getElementById("instructions-overlay");
+    const instructionsText = document.getElementById("instructions-text");
+    const getReadyOverlay = document.getElementById("get-ready-overlay");
+    const gameOverOverlay = document.getElementById("game-over-overlay");
+    const winOverlay = document.getElementById("win-overlay");
+    const countdownText = document.getElementById("countdown-text");
+
+    let currentMode = ''; 
+    
+    const MAX_ERRORS = 5;
+    const HERO_SPEED = 25; 
+    let baseFallSpeed = 1.2;
+    let currentFallSpeed = baseFallSpeed;
+    
+    let remainingPool = [];
+    let pendingLettersQueue = []; 
+
+    let scoreToWin = 21; 
+
+    // Hero Position state
+    let heroX = 0;
+    let heroWidth = 450; 
+    let heroFlipped = false;
+
+    let score = 0;
+    let errors = 0;
+
+    let activeObjects = []; 
+    let keys = { left: false, right: false };
+    let mouseTargetX = null; 
+
+    let gameRunning = false;
+    let lastTime = performance.now();
+    let hitLock = false;
+
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+    function updateHeroTransform() {
+        const scaleX = heroFlipped ? -1 : 1;
+        heroEl.style.setProperty('--flip-scale', scaleX);
+        heroEl.style.transform = `scaleX(${scaleX})`;
+    }
+
+    function updateHeroPosition() {
+        const rect = game.getBoundingClientRect();
+        const minX = -100;
+        const maxX = rect.width - heroWidth + 100;
+        
+        if (heroX < minX) heroX = minX;
+        if (heroX > maxX) heroX = maxX;
+        
+        heroEl.style.left = heroX + "px";
+        heroEl.style.bottom = "20px"; 
+        
+        updateHeroTransform();
+    }
+
+    window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowLeft" || e.key.toLowerCase() === "a") { keys.left = true; mouseTargetX = null; }
+        if (e.code === "ArrowRight" || e.key.toLowerCase() === "d") { keys.right = true; mouseTargetX = null; }
+    });
+
+    window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.key.toLowerCase() === "a") keys.left = false;
+        if (e.code === "ArrowRight" || e.key.toLowerCase() === "d") keys.right = false;
+    });
+
+    function handlePointerMove(e) {
+        if (!gameRunning) return;
+        
+        if (keys.left || keys.right) return; 
+        
+        let clientX = e.clientX;
+        if (e.touches && e.touches.length > 0) {
+            clientX = e.touches[0].clientX;
+        }
+        
+        mouseTargetX = clientX - (heroWidth / 2); 
+        
+        if (mouseTargetX < heroX) heroFlipped = true;
+        else if (mouseTargetX > heroX) heroFlipped = false;
+    }
+
+    game.addEventListener("mousemove", handlePointerMove);
+    game.addEventListener("touchmove", (e) => { e.preventDefault(); handlePointerMove(e); }, {passive: false});
+    game.addEventListener("mousedown", handlePointerMove);
+    game.addEventListener("touchstart", (e) => { e.preventDefault(); handlePointerMove(e); }, {passive: false});
+
+    // Initialize Tone.js audio on user interactions
+    document.getElementById("btn-consonants").addEventListener("click", () => { initAudio(); showInstructions('consonants'); });
+    document.getElementById("btn-vowels").addEventListener("click", () => { initAudio(); showInstructions('vowels'); });
+    document.getElementById("retry-btn").addEventListener("click", () => showOverlay(startOverlay));
+    
+    document.getElementById("play-again-btn").addEventListener("click", () => showInstructions(currentMode));
+    document.getElementById("next-level-btn").addEventListener("click", () => {
+        let nextMode = (currentMode === 'consonants') ? 'vowels' : 'consonants';
+        showInstructions(nextMode);
+    });
+
+    function showInstructions(mode) {
+        currentMode = mode;
+        hideAllOverlays();
+        
+        if (mode === 'consonants') {
+            instructionsText.innerHTML = "Catch ONLY<br><b style='color:#03a9f4; font-size:40px;'>CONSONANTS</b><br>(Согласные буквы)";
+        } else {
+            instructionsText.innerHTML = "Catch ONLY<br><b style='color:#e91e63; font-size:40px;'>VOWELS</b><br>(Гласные буквы)";
+        }
+        
+        instructionsOverlay.style.display = "flex";
+        
+        setTimeout(() => {
+            startCountdown(mode);
+        }, 3000);
+    }
+
+    function startCountdown(mode) {
+        hideAllOverlays();
+        getReadyOverlay.style.display = "flex";
+        
+        let timeLeft = 5;
+        countdownText.textContent = timeLeft;
+        
+        let interval = setInterval(() => {
+            timeLeft--;
+            if (timeLeft > 0) {
+                countdownText.textContent = timeLeft;
+            } else {
+                clearInterval(interval);
+                hideAllOverlays();
+                startGame();
+            }
+        }, 1000);
+    }
+
+    function initGameState() {
+        const rect = game.getBoundingClientRect();
+        heroX = (rect.width - heroWidth) / 2;
+        heroFlipped = false;
+        mouseTargetX = null;
+        updateHeroPosition();
+
+        score = 0;
+        errors = 0;
+        
+        if (currentMode === 'vowels') {
+            currentFallSpeed = baseFallSpeed * 1.6; 
+            modeLabelEl.textContent = "Vowels:";
+        } else {
+            currentFallSpeed = baseFallSpeed;
+            modeLabelEl.textContent = "Consonants:";
+        }
+
+        scoreToWin = (currentMode === 'consonants') ? 21 : 6;
+
+        remainingPool = [...ALL_LETTERS];
+        shuffleArray(remainingPool);
+        
+        pendingLettersQueue = [];
+
+        activeObjects.forEach(o => o.el.remove());
+        activeObjects = [];
+
+        scoreEl.textContent = score;
+        scoreTargetEl.textContent = scoreToWin;
+        errorsEl.textContent = errors;
+    }
+
+    function startGame() {
+        initGameState();
+        gameRunning = true;
+        lastTime = performance.now();
+        
+        requestAnimationFrame(gameLoop);
+    }
+    
+    function getNonOverlappingX(letterWidth) {
+        const rect = game.getBoundingClientRect();
+        const minX = 20;
+        const maxX = rect.width - letterWidth - 20;
+        
+        for (let i = 0; i < 20; i++) {
+            let tryX = Math.random() * (maxX - minX) + minX;
+            let overlaps = false;
+            for (let obj of activeObjects) {
+                if (obj.y < 350) { 
+                    let oLeft = obj.x;
+                    let oRight = obj.x + 160;
+                    if (tryX + letterWidth > oLeft - 60 && tryX < oRight + 60) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+            }
+            if (!overlaps) return tryX;
+        }
+        return Math.random() * (maxX - minX) + minX;
+    }
+
+    function updateSpawning() {
+        if (activeObjects.length === 0 && pendingLettersQueue.length === 0) {
+            if (remainingPool.length > 0) {
+                let numToSpawn = Math.floor(Math.random() * 3) + 1;
+                numToSpawn = Math.min(numToSpawn, remainingPool.length);
+                
+                for (let i = 0; i < numToSpawn; i++) {
+                    pendingLettersQueue.push(remainingPool.pop());
+                }
+            }
+        }
+        
+        if (pendingLettersQueue.length > 0) {
+            let canSpawnNext = true;
+            for (let obj of activeObjects) {
+                if (obj.y < 50) {
+                    canSpawnNext = false;
+                    break;
+                }
+            }
+            
+            if (canSpawnNext) {
+                spawnSingleLetter(pendingLettersQueue.pop());
+            }
+        }
+    }
+
+    function spawnSingleLetter(letter) {
+        const letterWidth = 160; 
+        let x = getNonOverlappingX(letterWidth);
+
+        const el = document.createElement("div");
+        el.classList.add("falling");
+        
+        el.style.backgroundImage = `url('${LETTER_IMAGES[letter]}')`;
+        el.style.left = x + "px";
+        
+        let isTarget = false;
+        if (currentMode === 'consonants') {
+            isTarget = CONSONANTS.includes(letter);
+        } else {
+            isTarget = VOWELS.includes(letter);
+        }
+
+        game.appendChild(el);
+
+        const obj = {
+            el,
+            x,
+            y: -180, 
+            speed: currentFallSpeed + (Math.random() * 0.1),
+            isTarget,
+            letter
+        };
+        activeObjects.push(obj);
+    }
+
+    function gameLoop(time) {
+        if (!gameRunning) return;
+
+        const dt = (time - lastTime) / 16.67; 
+        lastTime = time;
+
+        if (keys.left) { heroX -= HERO_SPEED * dt; heroFlipped = true; mouseTargetX = null; }
+        if (keys.right) { heroX += HERO_SPEED * dt; heroFlipped = false; mouseTargetX = null; }
+        
+        if (mouseTargetX !== null) {
+            let diffX = mouseTargetX - heroX;
+            if (Math.abs(diffX) > 5) {
+                heroX += diffX * 0.15 * dt;
+            }
+        }
+
+        updateHeroPosition();
+        updateSpawning();
+        updateFallingObjects(dt);
+        
+        requestAnimationFrame(gameLoop);
+    }
+
+    function updateFallingObjects(dt) {
+        const gameRect = game.getBoundingClientRect();
+        
+        const heroLeft = heroX + 130; 
+        const heroRight = heroX + heroWidth - 130;
+        const heroTop = gameRect.height - 220; 
+        const heroBottom = gameRect.height - 70;
+
+        for (let i = activeObjects.length - 1; i >= 0; i--) {
+            const obj = activeObjects[i];
+            obj.y += obj.speed * dt;
+            obj.el.style.top = obj.y + "px";
+
+            if (obj.y > gameRect.height) {
+                if (obj.isTarget) {
+                    remainingPool.unshift(obj.letter); 
+                    shuffleArray(remainingPool); 
+                }
+                
+                obj.el.remove();
+                activeObjects.splice(i, 1);
+                checkWinState();
+                continue;
+            }
+
+            const oLeft = obj.x + 30; 
+            const oRight = obj.x + 130;
+            const oTop = obj.y + 30;
+            const oBottom = obj.y + 130;
+
+            const intersect =
+                oRight > heroLeft &&
+                oLeft < heroRight &&
+                oBottom > heroTop &&
+                oTop < heroBottom;
+
+            if (intersect) {
+                handleCollision(obj, i, obj.x + 80, obj.y + 80); 
+            }
+        }
+    }
+
+    function checkWinState() {
+        if (score >= scoreToWin) {
+            endGame(true);
+        }
+    }
+
+    function handleCollision(obj, index, centerX, centerY) {
+        if (obj.isTarget) {
+            score += 1;
+            scoreEl.textContent = score;
+            createBurst(centerX, centerY, "gold");
+            createFloatingScore("+1", centerX, centerY - 30);
+            
+            // Play Correct Sound
+            playCorrectSound();
+            
+            checkWinState();
+        } else {
+            errors++;
+            errorsEl.textContent = errors;
+            createBurst(centerX, centerY, "black");
+            
+            // Play Error Sound
+            playErrorSound();
+            
+            if (!hitLock) {
+                hitLock = true;
+                heroEl.classList.add("shaking");
+                setTimeout(() => {
+                    heroEl.classList.remove("shaking");
+                    hitLock = false;
+                }, 800);
+            }
+            
+            if (errors >= MAX_ERRORS) {
+                endGame(false);
+            }
+        }
+
+        obj.el.remove();
+        activeObjects.splice(index, 1);
+    }
+
+    function createFloatingScore(text, x, y) {
+        const el = document.createElement("div");
+        el.classList.add("floating-score");
+        el.textContent = text;
+        el.style.left = (x - 20) + "px";
+        el.style.top = y + "px";
+        game.appendChild(el);
+        setTimeout(() => el.remove(), 1000);
+    }
+
+    function createBurst(x, y, color) {
+        const el = document.createElement("div");
+        el.classList.add("burst");
+        if (color === "gold") el.classList.add("gold");
+        if (color === "black") el.classList.add("black");
+        el.style.left = (x - 50) + "px";
+        el.style.top = (y - 50) + "px";
+        game.appendChild(el);
+        setTimeout(() => el.remove(), 400);
+    }
+
+    function endGame(win) {
+        gameRunning = false;
+        
+        activeObjects.forEach(o => o.el.remove());
+        activeObjects = [];
+
+        if (win) {
+            showOverlay(winOverlay);
+        } else {
+            document.getElementById('final-score-text').textContent = `Вы поймали ${score} правильных букв.`;
+            showOverlay(gameOverOverlay);
+        }
+    }
+
+    function showOverlay(overlay) {
+        hideAllOverlays();
+        overlay.style.display = "flex";
+    }
+
+    function hideAllOverlays() {
+        document.getElementById('loading-overlay').style.display = "none";
+        startOverlay.style.display = "none";
+        instructionsOverlay.style.display = "none";
+        getReadyOverlay.style.display = "none";
+        gameOverOverlay.style.display = "none";
+        winOverlay.style.display = "none";
+    }
+
+    window.addEventListener("load", () => {
+        initPreloader();
+        const rect = game.getBoundingClientRect();
+        heroX = (rect.width - heroWidth) / 2;
+        updateHeroPosition();
+    });
+    
+    window.addEventListener("resize", () => {
+        updateHeroPosition();
+    });
+
+</script>
+</body>
+</html>
