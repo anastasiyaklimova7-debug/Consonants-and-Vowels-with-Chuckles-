@@ -447,7 +447,8 @@
         showOverlay(startOverlay);
     }
 
-    const VOWELS = ['A', 'E', 'I', 'O', 'U', 'Y'];
+    // Y is removed from VOWELS as requested
+    const VOWELS = ['A', 'E', 'I', 'O', 'U'];
     const CONSONANTS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'X', 'Y', 'Z'];
     const ALL_LETTERS = Object.keys(LETTER_IMAGES);
 
@@ -618,7 +619,8 @@
             modeLabelEl.textContent = "Consonants:";
         }
 
-        scoreToWin = (currentMode === 'consonants') ? 21 : 6;
+        // Changed target score for vowels to 5
+        scoreToWin = (currentMode === 'consonants') ? 21 : 5;
 
         remainingPool = [...ALL_LETTERS];
         shuffleArray(remainingPool);
